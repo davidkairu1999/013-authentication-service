@@ -1,0 +1,47 @@
+name: Python API quality and installed loopback verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install pinned development dependencies
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m pip install --no-build-isolation -e .
+      - name: Lint and formatting
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Synthetic API tests with statement and branch coverage
+        run: pytest --cov=auth_service --cov-branch --cov-report=term-missing --cov-report=json --cov-report=xml
+      - name: Dependency consistency and vulnerability audit
+        run: |
+          pip check
+          pip-audit --disable-pip --no-deps -r requirements-dev.txt
+      - name: Build source distribution and wheel
+        run: python -m build --no-isolation
+      - name: Verify clean wheel and actual loopback API outside checkout
+        run: python scripts/verify_wheel.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quality-evidence
+          path: |
+            coverage.json
+            coverage.xml
+            dist/*
+            .qa/wheel-demo.txt

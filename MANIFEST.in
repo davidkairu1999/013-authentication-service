@@ -1,0 +1,4 @@
+include README.md LICENSE requirements-dev.txt
+recursive-include docs *.md *.txt *.png
+recursive-include scripts *.py
+recursive-include tests *.py
